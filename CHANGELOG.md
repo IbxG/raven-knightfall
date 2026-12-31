@@ -3,6 +3,10 @@
 Newest version first. The game's "What's new" page is made from this file, so write it for players.
 Keep the shape: `## 1.2.3 - 2027-01-31`, then lines starting with `- `.
 
+## 1.0.3 - 2026-12-31
+
+- Lit windows look like rooms now: a lamp whose light fades towards the corners and the floor, curtains, blinds, frames and dark shapes of furniture. They are dimmer, and every room has its own brightness.
+
 ## 1.0.2 - 2026-12-31
 
 - Fixed the black sky that some graphics cards showed around the moon.

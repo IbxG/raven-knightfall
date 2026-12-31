@@ -133,10 +133,22 @@ const cityMaterial = new THREE.ShaderMaterial({
   fragmentShader: GLSL + `uniform float uPOM, uSQ; uniform sampler2D tBrick, tStone; varying vec3 vW, vN, vC; varying vec2 vU; flat varying vec4 vI; varying float vTop;
   vec3 amb(vec3 n){ return mix(vec3(.0045,.0050,.0062),vec3(.0125,.0160,.0205),n.y*.5+.5)*(1.+uLift) + streetGlow(vW)*(.85-.4*n.y) + uFl*vec3(.35,.4,.5)*(n.y*.35+.65); }
   vec3 lit(vec3 w, vec3 n){ return uFl*vec3(1.1,1.25,1.6)*max(dot(n,uBolt),0.)*2.+vec3(.150,.185,.235)*max(dot(n,KEY),0.)*moonSh(w,n) + lampLight(w,n); }
+  // The light of a room as it falls on its window. u: -1..1 across the pane, q: metres. One lamp hangs somewhere behind the glass;
+  // its light thins out towards the corners, the floor and the ceiling and gets warmer as it fades. Furniture and curtains stand in it.
+  // Cheap on purpose: every quality level and every distance uses it, so no lit window is ever one flat colour.
+  vec3 roomLight(vec2 u, vec2 q, vec3 hue, float r1, float r2, float r3, bool shop, float fine){
+    vec2 l=vec2((r2-.5)*1.1,shop?.55:.30+.45*r1*2.), e=(u-l)*(shop?vec2(1.05,1.25):vec2(.95,1.10)); float d=dot(e,e), g=.10+.90/(1.+2.6*d+1.6*d*d);
+    g*=mix(.34,1.,smoothstep(-1.15,.35,u.y))*mix(.62,1.,smoothstep(1.05,.55,u.y));
+    float wd=shop?.8:.55, k=floor(q.x/wd+r2*7.), top=-1.+(shop?.95:.85)*h1(vec2(k,r1*91.)); g*=mix(1.,.42,fine*smoothstep(.10,-.02,u.y-top));      // chairs, shelves and people as dark shapes along the bottom
+    vec3 c=hue*mix(vec3(1.,.82,.62),vec3(1.),smoothstep(.12,.75,g))*g; if(hue.b>hue.r) c=hue*mix(vec3(.62,.80,1.),vec3(1.),smoothstep(.12,.75,g))*g;
+    if(!shop){ float a=abs(u.x), w=.18+r2*.62; if(r3<.55){ float cu=smoothstep(w-.05,w+.05,a), fold=.72+.28*sin(q.x*34.+r1*9.)*fine; c=mix(c,hue*vec3(.95,.72,.52)*g*.42*fold,cu); }
+      else if(r3>.82) c*=mix(1.,.30+.34*fine*smoothstep(.25,.6,abs(fract(q.y*6.5)-.5)*2.),step(r2*1.6-.6,u.y)); }
+    return c; }
   float shape(vec2 p, vec2 h, bool arch){ vec2 d=abs(p)-h; float b=max(d.x,d.y); float sp=h.y-1.732*h.x; if(arch && p.y>sp) b=length(vec2(abs(p.x)+h.x,p.y-sp))-2.*h.x; return b; }
   void main(){
     int st=int(vI.x+.5); float dull=0.; if(st==15){ st=4; dull=1.; } if(st==14) st=0; else if(st==0) st=7; vec3 n=normalize(vN), V=normalize(vW-uCam);
-    if(st==5){ float f=vI.y>.9?.72+.28*step(.12,fract(sin(floor(uT*11.)+vI.y*90.)*43.)):1.; gl_FragColor=vec4(fogged(vC*f,vW),1.); return; }
+    if(st==5){ float f=vI.y>.9?.72+.28*step(.12,fract(sin(floor(uT*11.)+vI.y*90.)*43.)):1.; if(abs(vI.y-.5)<.02){ vec2 u=vU*2.-1., e=u-vec2(.12,.45); f=(.12+1.05/(1.+2.4*dot(e,e)))*mix(.35,1.,smoothstep(-1.1,.4,u.y))*mix(.08,1.,step(.07,abs(u.x))*step(.05,abs(u.y-.1))); }      // a small lit window: lamp light that fades, and its bars
+      gl_FragColor=vec4(fogged(vC*f,vW),1.); return; }
     if(st>=6){ float d6=distance(vW,uCam); vec3 q=vW*vec3(1.9,2.7,1.9); float a=texture(tN,q.xy*.21+q.z*.13).r, b=texture(tN,q.zy*.33+q.x*.11).g; vec3 n6=normalize(n+vec3(a-.5,(b-.5)*.8,b-a)*1.3*smoothstep(70.,6.,d6)); vec3 c6=vC*(.35+1.3*a*b*2.)*mix(1.,.75,uWet); if(st==8){ vec2 bu=abs(n.y)>.6?vW.xz:vec2(abs(n.x)>abs(n.z)?vW.z:vW.x,vW.y); float bd=floor(bu.x*5.), bt=h1(vec2(bd,floor(bu.y*.4+h1(vec2(bd,2.))*3.))), gap=smoothstep(.0,.07,.5-abs(fract(bu.x*5.)-.5)), gr=rn(vec2(bu.x*2.3+bt*7.,bu.y*.11)).g; c6=vC*(.55+.8*bt)*(.5+.9*gr)*mix(1.,mix(.3,1.,gap),smoothstep(60.,8.,d6))*mix(1.,.72,uWet); n6=n; }
       vec2 al=n.y>.97?vW.xz:vec2(dot(vW.xz,normalize(vec2(-n.z,n.x)+1e-5)),vW.y/max(length(n.xz),.12)); float nr=smoothstep(60.,7.,d6);
       if(st==9){ float row=floor(al.y*3.6), sx=al.x*2.9+h1(vec2(row,3.))*.6+mod(row,2.)*.5, tn=h1(vec2(floor(sx),row)), fy=fract(al.y*3.6), fx=abs(fract(sx)-.5), lap=smoothstep(.0,.22,fy), gap=smoothstep(.5,.44,fx); c6=vC*(.5+1.*tn)*mix(vec3(1.),vec3(1.12,.96,.9),step(.8,tn))*(.7+.6*rn(vW.xz*.11).r)*mix(.8,mix(.35,1.,lap*gap),nr)*mix(1.,.68,uWet); c6*=mix(1.,step(.02,tn),nr*.8); n6=normalize(n+vec3(tn-.5,(fy-.5)*.4,h1(vec2(row,floor(sx)))-.5)*.28*nr); }      // shingles, each a little different
@@ -163,7 +175,7 @@ const cityMaterial = new THREE.ShaderMaterial({
     float ao=1.; vec3 glow=vec3(0.), refl=vec3(0.); float gloss=(st==4?mix(.62,.12,dull):.16)*(.45+.95*uWet);
     if(!up){ ao*=mix(.42,1.,smoothstep(0.,2.4,vW.y)); float u=vTop-vW.y; if(st>0&&st<4) ao*=mix(.3,1.,smoothstep(.9,3.2,u)); }
     if(st>0 && st<4){
-      vec2 id=floor(vU), f=fract(vU)-.5, S=vec2(vI.w,3.4), p=f*S; float seed=abs(vI.y)*97.; bool shop=vI.y>0.&&id.y<.5; float fw=max(fwidth(vU.x),fwidth(vU.y)), det=smoothstep(.55,.12,fw)*uSQ;
+      vec2 id=floor(vU), f=fract(vU)-.5, S=vec2(vI.w,3.4), p=f*S; float seed=abs(vI.y)*97.; bool shop=vI.y>0.&&id.y<.5; float fw=max(fwidth(vU.x),fwidth(vU.y)), see=smoothstep(.55,.12,fw), det=see*uSQ;
       vec2 h=shop?vec2(S.x*.43,1.18):st==1?vec2(.62,1.02):st==2?vec2(.70,1.46):vec2(S.x*.46,.98); bool arch=st==2&&fract(who*1.31)<.72; if(!shop){ float w1=fract(who*5.17), w2=fract(who*7.93); h*=vec2(mix(.72,1.35,w1),mix(.82,1.16,w2)); h.x=min(h.x,S.x*.4); if(arch) h.y=max(h.y,h.x*1.95); if(id.y>fract(who*2.3)*9.+3.) h*=vec2(.86,.8); } vec2 c=vec2(0.,shop?-.12:.08); p-=c; if(!shop&&!arch&&st!=3&&fract(who*9.41)<.34){ float sx=abs(p.x)-h.x, inS=step(.04,sx)*step(sx,min(.44,S.x*.5-h.x-.03))*step(abs(p.y),h.y); vec3 sc=mix(vec3(.05,.10,.10),vec3(.17,.05,.035),step(.5,fract(who*4.7))); if(fract(who*6.1)<.3) sc=vec3(.12,.12,.13); alb=mix(alb,sc*(.5+.7*step(.35,fract(p.y*9.)))*(.7+.6*big),inS*det); }      // painted shutters
       vec3 d=vec3(dot(V,T),V.y,max(-dot(V,n),.03)); float D=shop?.5:st==3?.22:.42, a=shape(p,h,arch);
       // sill, surround and the shadow under them
@@ -175,16 +187,21 @@ const cityMaterial = new THREE.ShaderMaterial({
         } else {
           q=mix(p,q,det); vec2 m=abs(q); vec2 ms=shop?vec2(h.x*.5,h.y*.62):st==3?vec2(h.x*.5,9.):vec2(h.x,h.y*.5); bool bar=abs(m.x-(shop||st==3?0.:0.))<.045||abs(q.y-(shop?h.y*.55:st==3?-9.:.1))<.04||shape(q,h-.07,arch)>0.; float edge=min(h.x-m.x,h.y-m.y);
           float r1=h1(id+seed), r2=h1(id*1.7+seed+4.), r3=h1(id*2.3+seed+9.); bool on=shop?r1<.62:r1<(st==3?.25:.31);
-          if(bar&&det>.2){ alb=st==2?vec3(.05,.045,.04):vec3(.035,.045,.05); ao*=.5; gloss=.4; }
+          if(bar&&see>.35){ alb=st==2?vec3(.05,.045,.04):vec3(.035,.045,.05); ao*=.5; gloss=.4; }
           else {
             vec3 R=reflect(V,normalize(n+T*(h1(id+seed+1.)-.5)*.05+B*(h1(id+seed+2.)-.5)*.05)); float F=.05+.95*pow(1.-max(dot(-V,n),0.),5.); refl=skyish(R)*F*1.5; alb=vec3(.004); ao=1.; gloss=0.;
             if(on){                          // a lit room behind the glass
-              vec3 hue=shop?(r2<.4?vec3(.55,.85,1.):r2<.65?vec3(.2,.85,.9):r2<.82?vec3(.75,.35,.95):vec3(1.,.72,.42)):r2<.24?vec3(1.,.62,.32):r2<.66?vec3(.66,.84,1.):r2<.88?vec3(.42,.68,.95):r2<.95?vec3(.25,.75,.8):vec3(.7,.35,.85); if(!shop&&vW.y>24.) hue=r2<.36?vec3(1.,.64,.34):r2<.74?vec3(.66,.82,1.):vec3(.44,.62,.84);      // high up only lamp amber and cold blue
-              if(shop) hue=mix(hue,vec3(.62,.82,1.),.4); vec2 H=vec2(S.x*.5,1.7); float zd=shop?5.:3.6, t=min(min((sign(d.x)*H.x-q.x)/(d.x+sign(d.x)*1e-4),(sign(d.y)*H.y-q.y)/(d.y+sign(d.y)*1e-4)),zd/d.z); vec3 w=vec3(q,0.)+d*t; float back=step(zd-.03,w.z);
+              vec3 hue=shop?(r2<.46?vec3(1.,.74,.46):r2<.80?vec3(.62,.80,1.):r2<.92?vec3(.40,.74,.86):vec3(1.,.70,.42)):r2<.40?vec3(1.,.63,.33):r2<.62?vec3(1.,.77,.52):r2<.90?vec3(.60,.79,1.):vec3(.36,.60,.86);      // tungsten, shaded lamp, cold tube
+              // most rooms are dim, a few are bright
+              float lv=shop?mix(.13,.34,r3):mix(.09,.40,h1(vec2(r3*53.,r1*17.))*h1(vec2(r1*31.,r2*47.))*1.3+.10); vec3 flat_=mix(hue*.42,roomLight(q/h,q,hue,r1,r2,r3,shop,see),see)*lv*mix(1.,smoothstep(-.02,.20,edge),.65*see);
+#ifndef LITE
+              vec2 H=vec2(S.x*.5,1.7); float zd=shop?5.:3.6, t=min(min((sign(d.x)*H.x-q.x)/(d.x+sign(d.x)*1e-4),(sign(d.y)*H.y-q.y)/(d.y+sign(d.y)*1e-4)),zd/d.z); vec3 w=vec3(q,0.)+d*t; float back=step(zd-.03,w.z);
               vec3 L=w-vec3(0.,1.35,zd*.45); float il=1./(.35+dot(L,L)*.55); vec3 col=mix(vec3(.55,.5,.45),vec3(.75,.65,.55),r3)*(w.y<-1.6?.35:1.); if(back>.5){ vec2 g=fract(w.xy*vec2(.9,1.1)+r3); col*=.55+.45*step(.3,g.x)*step(.25,g.y); if(shop) col*=.4+.9*step(.35,fract(w.y*1.6))*(.4+h1(floor(w.xy*5.)+seed)); }
-              float lamp=smoothstep(.3,.05,length(q+d.xy*(zd*.45/d.z)-vec2(0.,1.2))); vec3 room=hue*(col*il+lamp*3.)*(shop?.50:.62)*(.55+.9*r3);
-              if(!shop&&r3<.55){ float cu=smoothstep(h.x*(.15+r2*.6),h.x*(.2+r2*.6),m.x); room=mix(room,hue*.2*(.65+.35*sin(q.x*38.+r1*9.)),cu); } else if(!shop&&r3>.8) room=mix(room,hue*.17,step(.3,fract(q.y*7.))*step(h.y*(r2*2.-1.),q.y));
-              glow=mix(hue*.36*(.4+r3*1.3),room,det);
+              vec2 lq=q+d.xy*(zd*.45/d.z)-vec2((r2-.5)*.9,1.05); float ll=length(lq*vec2(1.,1.35)), lamp=smoothstep(.20,.10,ll)*1.5+.55*exp(-ll*ll*3.5);      // the shade itself and the haze of light round it
+              vec3 room=hue*(col*il*1.15*mix(vec3(1.,.80,.62),vec3(1.),smoothstep(.1,.9,il))*mix(.55,1.,smoothstep(zd,zd*.2,w.z))+lamp); if(!shop&&(r3<.55||r3>.82)) room=mix(room,flat_/max(lv,.01),.75);      // drawn curtains and blinds hide most of the room
+              flat_=mix(flat_,(room*.62+flat_/max(lv,.01)*.38)*lv*mix(1.,smoothstep(-.02,.16,edge),.5),det);
+#endif
+              glow=flat_;
             } else glow=vec3(.003,.0035,.004);
           }
         }
