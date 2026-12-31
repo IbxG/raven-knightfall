@@ -3,6 +3,10 @@
 Newest version first. The game's "What's new" page is made from this file, so write it for players.
 Keep the shape: `## 1.2.3 - 2027-01-31`, then lines starting with `- `.
 
+## 1.1.0 - 2026-12-31
+
+- Bats. A few of them sleep under the gargoyles and along the roofs. Land there and they flutter off over the city.
+
 ## 1.0.4 - 2026-12-31
 
 - Another fix for a black sky, this time on phones with Lite mode off. The game now also checks its own sky and switches off an effect that a graphics chip gets wrong.
