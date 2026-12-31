@@ -37,7 +37,8 @@ In the Cloudflare dashboard: **Workers & Pages** → **Create application** → 
 | Environment variables | none needed |
 
 Optional, once you have your own address: add an environment variable `SITE_URL`, for example `https://your-address`, so that
-the preview picture on chat apps and social sites uses it. Without it the `pages.dev` address is used.
+the preview picture and the search engine files (canonical link, `sitemap.xml`, `robots.txt`) use it. Without it the
+`pages.dev` address is used. The text search engines read is in `src/guide/index.html`.
 
 Every push to `main` updates the public game. Every push to another branch gets its own test address
 (`https://dev.raven-knightfall.pages.dev` for `dev`; anyone with the link can open it, search engines are told to stay out).
