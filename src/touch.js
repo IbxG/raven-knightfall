@@ -1,0 +1,37 @@
+// Touch: left thumb anywhere on the left moves (a stick appears under it), right thumb drags the camera, buttons for the rest.
+// It only presses the same actions a keyboard does (press / release / stick in game.js), so the rules of the game are untouched.
+'use strict';
+
+const TOUCH = { on: false };
+function makeTouch(o) {      // o: press, release, tap, keys, look, sens(), state(), ground(), act(), finish(), pause(), map(), playing()
+  const $ = id => document.getElementById(id), pad = $('pad'), base = $('stickB'), knob = $('stickK'), S = { x: 0, y: 0 }; let sid = null, sx = 0, sy = 0, R = 60, run = 0, ran = false, kick = 0, wing = false, wingT = 0, held = 0, cam = new Map();
+  const enable = v => { if (TOUCH.on === v) return; TOUCH.on = v; document.body.classList.toggle('touch', v); if (!v) drop(); };
+  const drop = () => { sid = null; S.x = S.y = 0; cam.clear(); wing = false; if (ran) { ran = false; o.release('sprint'); } base.classList.remove('on'); knob.style.transform = ''; for (const b of pad.querySelectorAll('button')) b.classList.remove('down'); };
+  // the pad is there on phones and tablets from the start; on a laptop with a touch screen it comes with the first touch and leaves with the first key
+  if (START.phone) enable(true); addEventListener('touchstart', () => enable(true), { passive: true }); addEventListener('keydown', () => { if (!START.phone) enable(false); });
+  for (const n of ['gesturestart', 'gesturechange', 'dblclick']) document.addEventListener(n, e => { if (TOUCH.on) e.preventDefault(); }, { passive: false }); document.addEventListener('touchmove', e => { if (TOUCH.on && (e.touches.length > 1 || !(e.target.closest && e.target.closest('.scr,.pane')))) e.preventDefault(); }, { passive: false });
+
+  const area = $('padA'); area.addEventListener('pointerdown', e => { if (!o.playing()) return; e.preventDefault(); try { area.setPointerCapture(e.pointerId); } catch {} if (e.clientX < innerWidth * .45 && sid === null) { sid = e.pointerId; sx = e.clientX; sy = e.clientY; R = base.offsetWidth * .42 || 60; base.style.left = sx + 'px'; base.style.top = sy + 'px'; base.classList.add('on'); } else cam.set(e.pointerId, [e.clientX, e.clientY]); });
+  area.addEventListener('pointermove', e => { if (e.pointerId === sid) { let x = (e.clientX - sx) / R, y = (e.clientY - sy) / R; const l = Math.hypot(x, y); if (l > 1) { x /= l; y /= l; if (l > 1.5) { sx = e.clientX - x * R * 1.5; sy = e.clientY - y * R * 1.5; base.style.left = sx + 'px'; base.style.top = sy + 'px'; } } S.x = Math.abs(x) < .12 ? 0 : x; S.y = Math.abs(y) < .12 ? 0 : y; knob.style.transform = `translate(${x * R}px,${y * R}px)`; } else { const c = cam.get(e.pointerId); if (!c) return; const k = 1400 / Math.max(500, innerWidth); o.look.x += (e.clientX - c[0]) * k * 1.7; o.look.y += (e.clientY - c[1]) * k * 1.4; c[0] = e.clientX; c[1] = e.clientY; } });
+  const up = e => { if (e.pointerId === sid) { sid = null; S.x = S.y = 0; base.classList.remove('on'); base.style.left = base.style.top = ''; knob.style.transform = ''; } cam.delete(e.pointerId); }; for (const n of ['pointerup', 'pointercancel', 'lostpointercapture']) area.addEventListener(n, up);
+
+  const hit = {      // down, up
+    strike: [() => o.press('strike'), () => o.release('strike')], counter: [() => o.press('counter'), () => o.release('counter')], zip: [() => o.press('zip'), () => o.release('zip')], use: [() => o.press(o.finish() ? 'finish' : 'use'), () => { o.release('use'); o.release('finish'); }],
+    dodge: [() => { if (o.state() === 'glide') { o.press('sprint'); ran = true; run = 9; return; } if (!S.x && !S.y) kick = .12; o.tap.roll = .3; }, () => { if (ran && run === 9) { ran = false; run = 0; o.release('sprint'); } }],
+    wing: [() => { held = performance.now(); if (wing) { wing = false; o.release('jump'); held = 0; } else { wing = true; wingT = 0; o.press('jump'); } }, () => { if (wing && held && performance.now() - held > 380) { wing = false; o.release('jump'); } }],      // a tap opens the wings until the next tap; holding works as well
+    disc: [() => o.press('disc'), () => o.release('disc')], stun: [() => o.press('stun'), () => o.release('stun')], smoke: [() => o.press('smoke'), () => o.release('smoke')], crouch: [() => o.press('crouch'), () => o.release('crouch')], sight: [() => o.press('sight'), () => o.release('sight')], pause: [() => o.pause()], map: [() => o.map()] };
+  for (const b of pad.querySelectorAll('button')) { const [a, z] = hit[b.dataset.a], off = e => { if (!b.classList.contains('down')) return; b.classList.remove('down'); z && z(); }; b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); if (!o.playing()) return; b.classList.add('down'); try { b.setPointerCapture(e.pointerId); } catch {} a(); if (navigator.vibrate) try { navigator.vibrate(8); } catch {} }); for (const n of ['pointerup', 'pointercancel', 'lostpointercapture']) b.addEventListener(n, off); b.addEventListener('contextmenu', e => e.preventDefault()); }
+  const useB = pad.querySelector('[data-a=use]'), wingB = pad.querySelector('[data-a=wing]'); let was = '';
+  return {
+    drop, stick: S,
+    step(dt, stick) {      // called once a frame, after the gamepad
+      if (!TOUCH.on) return; if (kick > 0) { kick -= dt; stick.x = 0; stick.y = -1; } else if (S.x || S.y) { stick.x = S.x; stick.y = S.y; }
+      const walk = o.state() === 'move', full = Math.hypot(S.x, S.y) > .93; if (run !== 9) { run = full && walk ? run + dt : 0; if (run > .18 && !ran) { ran = true; o.press('sprint'); } else if (ran && !(full && walk)) { ran = false; run = 0; o.release('sprint'); } }
+      if (wing) { wingT += dt; if (wingT > .5 && o.ground()) { wing = false; o.release('jump'); } }
+      const f = o.finish(), a = o.act(), k = (f ? 'f' : a ? 'a' : '') + (o.state() === 'glide' ? 'g' : '') ; if (k !== was) { was = k; useB.hidden = !f && !a; useB.lastChild.textContent = f ? 'Finish' : 'Use'; wingB.lastChild.textContent = o.state() === 'glide' ? 'Close' : 'Glide'; pad.querySelector('[data-a=dodge]').lastChild.textContent = o.state() === 'glide' ? 'Dive' : 'Dodge'; }
+    }
+  };
+}
+// hints are written for a keyboard; on a touch screen the same hint names the button instead
+const KEYWORDS = [[/W A S D to move, mouse to look, Shift to sprint/, 'Left thumb moves, right thumb looks. Push the stick to its edge to run'], [/then press Q to grapple/, 'then tap Grapple'], [/Jump off a roof with Space, then hold Space to glide/, 'Tap Glide to jump off a roof, and tap it again in the air to open your wings'], [/hold S to beat your wings/, 'pull the stick back to beat your wings'], [/Hold W to sink, or Shift to fold up and dive/, 'Push the stick forward to sink, or hold Dive'], [/Let go of Q/, 'Let go of Grapple'], [/press Q\b/g, 'tap Grapple'], [/hold Space to glide/g, 'tap Glide'], [/Hold Space in the air to glide/, 'Tap Glide in the air'], [/dodge with Space/, 'tap Dodge'], [/with Space/g, 'with Dodge'], [/Left click to strike/, 'Tap Strike to hit'], [/right click to counter/, 'tap Counter'], [/Crouch with C/, 'Tap Crouch'], [/press E\b/g, 'tap Use'], [/Press V\b/g, 'Tap Sight'], [/Press X\b/g, 'Tap Stun'], [/with X\b/g, 'with Stun'], [/with G\b/g, 'with Smoke'], [/ \(F\)/g, ''], [/Press P to/, 'Pause to'], [/Press R to/, 'Tap Finish to'], [/ \(P\)/g, '']];
+const forTouch = t => { if (!TOUCH.on) return t; for (const [a, b] of KEYWORDS) t = t.replace(a, b); return t; };

@@ -1,0 +1,17 @@
+# made by the build, never committed
+dist/
+node_modules/
+
+# secrets and personal files
+.env
+.env.*
+.wrangler/
+
+# computer clutter
+.DS_Store
+Thumbs.db
+desktop.ini
+*.log
+*.tmp
+.vscode/
+.idea/

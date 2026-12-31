@@ -1,0 +1,8 @@
+{
+  "name": "raven-knightfall",
+  "private": true,
+  "type": "module",
+  "description": "Raven Knightfall, a 3D action game for the browser. The version number lives in version.json, not here.",
+  "scripts": { "build": "node build.mjs", "start": "node build.mjs && node serve.mjs" },
+  "engines": { "node": ">=18" }
+}
