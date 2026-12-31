@@ -3,6 +3,11 @@
 Newest version first. The game's "What's new" page is made from this file, so write it for players.
 Keep the shape: `## 1.2.3 - 2027-01-31`, then lines starting with `- `.
 
+## 1.0.4 - 2026-12-31
+
+- Another fix for a black sky, this time on phones with Lite mode off. The game now also checks its own sky and switches off an effect that a graphics chip gets wrong.
+- Settings, Graphics shows your graphics chip and what is running. Please include that line when you report a problem.
+
 ## 1.0.3 - 2026-12-31
 
 - Lit windows look like rooms now: a lamp whose light fades towards the corners and the floor, curtains, blinds, frames and dark shapes of furniture. They are dimmer, and every room has its own brightness.

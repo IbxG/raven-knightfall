@@ -16,7 +16,7 @@ function judge(name, cores, memory, measure) {
   if (/hd graphics(?! ?\d{3}\b)|\bgma\b|intel.*\b9[46]5|radeon hd [2-6]\d{3}|geforce (gt[sx]? )?([89]\d{3}|[1-4]\d\d)(m|\b)(?!.*480)/i.test(name) && !/uhd/i.test(name)) return 0;      // built before about 2015
   if (/geforce|quadro|rtx|gtx|radeon (rx|pro)|apple m\d|\barc\b.*\b[ab]\d{3}/i.test(name)) return memory <= 2 ? 0 : 2;
   if (cores <= 2 || memory <= 2) return 0; const g = measure(); START.speed = Math.round(g);      // thousand million sums a second
-  return !g ? 1 : g < (cores <= 4 || memory <= 4 ? 330 : 200) ? 0 : g > 2200 && memory > 4 ? 2 : 1;      // chips that share the memory of the computer start at Medium
+  return !g ? 1 : START.phone ? g < 200 ? 0 : 1 : g < (cores <= 4 || memory <= 4 ? 330 : 200) ? 0 : g > 2200 && memory > 4 ? 2 : 1;      // chips that share the memory of the computer start at Medium
 }
 function chipSpeed(g) {
   try {
@@ -33,7 +33,7 @@ const LITE = (() => {
   const failed = +START.get(START.boot) || 0; START.set(START.boot, failed + 1); addEventListener('pagehide', () => START.set(START.boot, null)); let level = 'auto'; try { level = JSON.parse(START.get(START.opt) || '{}').quality || 'auto'; } catch {}
   const cores = navigator.hardwareConcurrency || 4, memory = navigator.deviceMemory || 8; let g = null;
   try { g = document.createElement('canvas').getContext('webgl2', { powerPreference: 'high-performance' }); const e = g.getExtension('WEBGL_debug_renderer_info'); START.gpu = String(g.getParameter(e ? e.UNMASKED_RENDERER_WEBGL : g.RENDERER)); } catch {}
-  const id = ['1', START.gpu, cores, memory].join('|'), kept = START.get(START.kept) || ''; if (kept.startsWith(id + '=')) START.power = +kept.slice(id.length + 1) || 0; else { START.power = judge(START.gpu, cores, memory, () => g ? chipSpeed(g) : 0); START.set(START.kept, id + '=' + START.power); }
+  const id = ['2', START.gpu, cores, memory].join('|'), kept = START.get(START.kept) || ''; if (kept.startsWith(id + '=')) START.power = +kept.slice(id.length + 1) || 0; else { START.power = judge(START.gpu, cores, memory, () => g ? chipSpeed(g) : 0); START.set(START.kept, id + '=' + START.power); }
   try { const x = g.getExtension('WEBGL_lose_context'); if (x) x.loseContext(); } catch {}
   if (START.get(START.light) === '1' && START.power > 0) START.set(START.light, null);      // a mark left by version 1.0.1 or older, which could not tell a closed tab from a crash
   if (failed >= (START.power > 1 ? 2 : 1)) { START.crashed = true; START.set(START.light, '2'); if (START.get(START.lite) === 'off') START.set(START.lite, null); }
