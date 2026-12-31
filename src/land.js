@@ -3,15 +3,41 @@
 'use strict';
 // ---------- which build of the town ----------
 // Old laptops get a light build: the same streets, walls, ledges, people and rules, but no hair-thin trim, smaller pictures and
-// shorter shaders. It is chosen here, before anything is built. A start that never finished (the page died) is remembered, and
-// the next one is light whatever the settings say. Otherwise the Lite mode switch in the menu decides (START.lite: on or off), and
-// as long as nobody has touched it, the machine is judged by its graphics chip and memory.
-const START = { opt: 'lamplighter-options-1', boot: 'lamplighter-boot', light: 'lamplighter-light', lite: 'lamplighter-lite', phone: matchMedia('(hover:none) and (pointer:coarse)').matches && navigator.maxTouchPoints > 0, get(k) { try { return localStorage.getItem(k); } catch { return null; } }, set(k, v) { try { v === null ? localStorage.removeItem(k) : localStorage.setItem(k, v); } catch {} }, gpu: '', crashed: false };
+// shorter shaders. It is chosen here, before anything is built, in this order:
+//   1 the Lite mode switch in the menu, once somebody has used it (START.lite: on or off)
+//   2 High or Ultra graphics chosen by hand: the full build
+//   3 starts that never finished (the page died): one is enough on a small machine, a strong one gets a second try
+//   4 otherwise the machine itself: only a small one is given the light build
+const START = { opt: 'lamplighter-options-1', boot: 'lamplighter-boot', light: 'lamplighter-light', lite: 'lamplighter-lite', kept: 'lamplighter-power', phone: matchMedia('(hover:none) and (pointer:coarse)').matches && navigator.maxTouchPoints > 0, get(k) { try { return localStorage.getItem(k); } catch { return null; } }, set(k, v) { try { v === null ? localStorage.removeItem(k) : localStorage.setItem(k, v); } catch {} }, gpu: '', power: 1, speed: 0, crashed: false };
+// How strong is this machine? 0 small, 1 middling, 2 strong. The name of the graphics chip settles the clear cases. Many names say
+// nothing (browsers hide or round them), so then the chip gets a sum to do for about a tenth of a second. The answer is kept.
+function judge(name, cores, memory, measure) {
+  if (/swiftshader|llvmpipe|basic render|software/i.test(name)) return 0;
+  if (/hd graphics(?! ?\d{3}\b)|\bgma\b|intel.*\b9[46]5|radeon hd [2-6]\d{3}|geforce (gt[sx]? )?([89]\d{3}|[1-4]\d\d)(m|\b)(?!.*480)/i.test(name) && !/uhd/i.test(name)) return 0;      // built before about 2015
+  if (/geforce|quadro|rtx|gtx|radeon (rx|pro)|apple m\d|\barc\b.*\b[ab]\d{3}/i.test(name)) return memory <= 2 ? 0 : 2;
+  if (cores <= 2 || memory <= 2) return 0; const g = measure(); START.speed = Math.round(g);      // thousand million sums a second
+  return !g ? 1 : g < (cores <= 4 || memory <= 4 ? 330 : 200) ? 0 : g > 2200 && memory > 4 ? 2 : 1;      // chips that share the memory of the computer start at Medium
+}
+function chipSpeed(g) {
+  try {
+    const W = 1024, H = 512, N = 200, p = g.createProgram(), sh = (t, src) => { const o = g.createShader(t); g.shaderSource(o, src); g.compileShader(o); g.attachShader(p, o); };
+    sh(g.VERTEX_SHADER, '#version 300 es\nvoid main(){ vec2 q=vec2((gl_VertexID&1)*4-1,(gl_VertexID>>1)*4-1); gl_Position=vec4(q,0.,1.); }');
+    sh(g.FRAGMENT_SHADER, `#version 300 es\nprecision highp float; out vec4 o; void main(){ vec4 a=gl_FragCoord.xyxy*.001, b=a.wzyx+.3; for(int i=0;i<${N / 2};i++){ a=a*b+vec4(.31); b=b*.5+a.yzwx*.25; a=fract(a); } o=a+b; }`);
+    g.linkProgram(p); if (!g.getProgramParameter(p, g.LINK_STATUS)) return 0; const t = g.createTexture(), f = g.createFramebuffer(), px = new Uint8Array(4); g.bindTexture(g.TEXTURE_2D, t); g.texStorage2D(g.TEXTURE_2D, 1, g.RGBA8, W, H); g.bindFramebuffer(g.FRAMEBUFFER, f); g.framebufferTexture2D(g.FRAMEBUFFER, g.COLOR_ATTACHMENT0, g.TEXTURE_2D, t, 0); g.viewport(0, 0, W, H); g.useProgram(p);
+    const once = n => { for (let i = 0; i < n; i++) g.drawArrays(g.TRIANGLES, 0, 3); g.readPixels(0, 0, 1, 1, g.RGBA, g.UNSIGNED_BYTE, px); };
+    once(1); const t0 = performance.now(); let n = 0, ms = 0; do { once(4); n += 4; ms = performance.now() - t0; } while (ms < 110 && n < 4000);      // long enough for a sleeping chip to wake, and for browsers that only count tenths of a second
+    return ms > 0 ? n * W * H * N * 9 / (ms * 1e6) : 0;
+  } catch { return 0; }
+}
 const LITE = (() => {
-  if (START.get(START.boot)) { START.crashed = true; START.set(START.light, '1'); if (START.get(START.lite) === 'off') START.set(START.lite, null); } START.set(START.boot, '1'); addEventListener('pagehide', () => START.set(START.boot, null));
-  let level = 'auto'; try { level = JSON.parse(START.get(START.opt) || '{}').quality || 'auto'; } catch {} if (START.get(START.light)) return true; const own = START.get(START.lite); if (own) return own === 'on'; if (level !== 'auto') return level === 'low'; if (START.phone) return true;
-  try { const g = document.createElement('canvas').getContext('webgl2'), e = g.getExtension('WEBGL_debug_renderer_info'); START.gpu = String(g.getParameter(e ? e.UNMASKED_RENDERER_WEBGL : g.RENDERER)); const x = g.getExtension('WEBGL_lose_context'); if (x) x.loseContext(); } catch {}
-  const strong = /geforce|quadro|rtx|gtx|radeon (rx|pro)|apple m\d|arc/i.test(START.gpu), soft = /swiftshader|llvmpipe|basic render|software/i.test(START.gpu); const old = /\bhd graphics\b/i.test(START.gpu) && !/uhd/i.test(START.gpu) || !START.gpu || /^mozilla$/i.test(START.gpu); return soft || old || !strong && ((navigator.hardwareConcurrency || 4) <= 4 || (navigator.deviceMemory || 8) <= 4);
+  const failed = +START.get(START.boot) || 0; START.set(START.boot, failed + 1); addEventListener('pagehide', () => START.set(START.boot, null)); let level = 'auto'; try { level = JSON.parse(START.get(START.opt) || '{}').quality || 'auto'; } catch {}
+  const cores = navigator.hardwareConcurrency || 4, memory = navigator.deviceMemory || 8; let g = null;
+  try { g = document.createElement('canvas').getContext('webgl2', { powerPreference: 'high-performance' }); const e = g.getExtension('WEBGL_debug_renderer_info'); START.gpu = String(g.getParameter(e ? e.UNMASKED_RENDERER_WEBGL : g.RENDERER)); } catch {}
+  const id = ['1', START.gpu, cores, memory].join('|'), kept = START.get(START.kept) || ''; if (kept.startsWith(id + '=')) START.power = +kept.slice(id.length + 1) || 0; else { START.power = judge(START.gpu, cores, memory, () => g ? chipSpeed(g) : 0); START.set(START.kept, id + '=' + START.power); }
+  try { const x = g.getExtension('WEBGL_lose_context'); if (x) x.loseContext(); } catch {}
+  if (START.get(START.light) === '1' && START.power > 0) START.set(START.light, null);      // a mark left by version 1.0.1 or older, which could not tell a closed tab from a crash
+  if (failed >= (START.power > 1 ? 2 : 1)) { START.crashed = true; START.set(START.light, '2'); if (START.get(START.lite) === 'off') START.set(START.lite, null); }
+  if (START.get(START.light)) return true; const own = START.get(START.lite); if (own) return own === 'on'; if (level === 'high' || level === 'ultra') return false; return START.phone || START.power < 1;
 })();
 // Long work hands the browser back every 40 ms, so the page never looks dead while the town is built
 const breath = (() => { let t = performance.now(); return () => performance.now() - t < 40 ? undefined : new Promise(r => setTimeout(() => { t = performance.now(); r(); }, 0)); })(), progress = (text, k) => BOOT.progress(text, k);      // the loading bar, see index.html

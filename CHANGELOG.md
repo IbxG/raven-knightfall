@@ -3,6 +3,12 @@
 Newest version first. The game's "What's new" page is made from this file, so write it for players.
 Keep the shape: `## 1.2.3 - 2027-01-31`, then lines starting with `- `.
 
+## 1.0.2 - 2026-12-31
+
+- Fixed the black sky that some graphics cards showed around the moon.
+- Raised terraces, their steps and the casino canopies no longer stick out into the road. 25 blocked streets are open again.
+- Lite mode now switches itself on only for phones and computers with modest hardware. Your own choice in the menu always comes first.
+
 ## 1.0.1 - 2026-12-31
 
 - New game guide with the story, tips and every control. The link is at the bottom of the menu.

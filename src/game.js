@@ -46,7 +46,7 @@ const Q = { height: 1080, scale: 1, ema: 16, wait: 4, tier: 3, fx: {} }; let tex
 // "Auto" can only step down, so it should not begin with the heaviest level on a machine that is known to be small: chips that
 // share the computer's own memory begin at High, a computer without any graphics chip at Low. Choosing a level by hand is untouched.
 // Whatever is not recognised begins at Low: too plain is easily put right in the menu, a frozen first minute is not
-const startTier = LITE ? 0 : (() => { let n = ''; try { const g = renderer.getContext(), e = g.getExtension('WEBGL_debug_renderer_info'); n = String(g.getParameter(e ? e.UNMASKED_RENDERER_WEBGL : g.RENDERER)); } catch {} if (/swiftshader|llvmpipe|basic render|software/i.test(n)) return 0; const small = (navigator.deviceMemory || 8) <= 4, strong = /geforce|quadro|rtx|gtx|radeon (rx|pro)|apple m\d|arc.*a\d{3}/i.test(n), shared = /intel|uhd|iris|radeon|vega|apple gpu/i.test(n); return strong ? small ? 2 : 3 : shared && !small ? 1 : 0; })();
+const startTier = LITE ? 0 : START.power > 1 ? (navigator.deviceMemory || 8) <= 4 ? 2 : 3 : START.power;
 function applyQuality() { Q.height = { low: 600, medium: 720, high: 1080, ultra: 1440, auto: START.phone ? 600 : [720, 900, 1080, 1080][startTier] }[opt.quality] || 1080; Q.scale = 1; Q.tier = { low: 0, medium: 1, high: 2, ultra: 3, auto: startTier }[opt.quality] ?? 3; Q.wait = 3; Q.ema = 16; resize(); }
 function resize() {
   const fx = Object.assign({}, SETS[Q.tier]); for (const [k] of MENU) if (opt.gfx[k] !== undefined && opt.gfx[k] !== 'auto') fx[k] = +opt.gfx[k]; Q.fx = fx; DETAIL.k = LITE || opt.quality === 'auto' && Q.tier < 2 ? Math.min(1, +opt.area) : +opt.area; U.uDet.value = DETAIL.k; U.uPOM.value = fx.relief; U.uSQ.value = fx.shader;
