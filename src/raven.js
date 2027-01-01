@@ -12,7 +12,7 @@ function makeRaven(scene) {
   const clamp = (v, a, b) => v < a ? a : v > b ? b : v, lerp = (a, b, t) => a + (b - a) * t;
   const K = .945, NJ = 52, api = { state: 'loading', mesh: null, spread(k) { puff = Math.max(puff, k); }, land(k) { landT = 0; landK = k; }, step() {}, hide(v) { hidden = v; }, open: 0 };
   let D, B, puff = 0, landT = 9, landK = 0, hidden = false;
-  fetch(asset('raven.json')).then(r => r.json()).then(d => { const t = atob(d.data), u = new Uint8Array(t.length); for (let i = 0; i < t.length; i++) u[i] = t.charCodeAt(i); d.data = null; D = d; B = u.buffer; build(); api.state = 'ready'; }).catch(e => { console.warn('raven', e); api.state = 'failed'; });
+  api.ready = HERO_FILE.then(d => { const t = atob(d.data), u = new Uint8Array(t.length); for (let i = 0; i < t.length; i++) u[i] = t.charCodeAt(i); d.data = null; D = d; B = u.buffer; build(); api.state = 'ready'; }).catch(e => { console.error('The hero could not be made', e); api.state = 'failed'; api.error = String(e && e.message || e).slice(0, 120); });
   const part = n => { const [o, c, t] = D.parts[n]; return new ({ u1: Uint8Array, i1: Int8Array, u2: Uint16Array, i2: Int16Array, u4: Uint32Array, f4: Float32Array })[t](B, o, c); };
 
   // ---------- quaternions on plain arrays ----------

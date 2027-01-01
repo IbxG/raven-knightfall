@@ -36,7 +36,7 @@ function makeCars(scene, world, parked, seed) {
   const tex = (n, srgb) => { if (texs[n]) return texs[n]; const t = texs[n] = load.load(asset('autos/' + (LITE ? 's/' : '') + n + '.webp')); t.flipY = false; if (srgb) t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; cars.textures.push(t); const kind = n.slice(-1), from = l => 'autos/' + (l < 1 ? 's/' : kind === 'c' && l > 1 || kind === 'n' && l > 2 ? 'h/' : '') + n + '.webp'; let has = LITE ? 'autos/s/' + n + '.webp' : 'autos/' + n + '.webp'; TEX.on(l => { const u = from(l); if (u === has) return; has = u; return swapImage(t, u); }, LITE ? 0 : 1); return t; };
   const cars = { honk() {}, rush() {}, smoke() {}, news() {}, textures: [], meshes: [], moving, size: n => kinds[n] ? kinds[n].size : [1.9, 1.6, 4.7], get ready() { return ready; }, step, near };
 
-  const files = {}, file = n => files[n] || (files[n] = fetch(asset(`autos/${n}.json`)).then(r => r.json()).then(d => {
+  const files = {}, file = n => files[n] || (files[n] = grab(`autos/${n}.json`).then(d => {
     const at = (k, a, w) => new THREE.BufferAttribute(a, w, k !== 'position'), n16 = unpack(d.p, Int16Array), pos = at('position', Float32Array.from(n16, v => v / 5000), 3), nor = at('normal', unpack(d.n, Int8Array), 3), uv = at('uv', unpack(d.u, Uint16Array), 2);
     return { size: d.size, lod: [d.i, d.m, d.l].map(q => { const g = new THREE.BufferGeometry(); g.setAttribute('position', pos); g.setAttribute('normal', nor); g.setAttribute('uv', uv); g.setIndex(new THREE.BufferAttribute(unpack(q, Uint16Array), 1)); return g; }) };
   }));

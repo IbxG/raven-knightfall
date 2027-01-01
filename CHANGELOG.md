@@ -3,6 +3,11 @@
 Newest version first. The game's "What's new" page is made from this file, so write it for players.
 Keep the shape: `## 1.2.3 - 2027-01-31`, then lines starting with `- `.
 
+## 1.1.1 - 2027-01-01
+
+- On iPhones the raven and his cape could be missing, with a plain stand-in in their place. Downloads that fail are now tried again, and the menu waits for him.
+- The screen no longer flickers when the game lowers its resolution, which mostly happened in the first seconds.
+
 ## 1.1.0 - 2026-12-31
 
 - Bats. A few of them sleep under the gargoyles and along the roofs. Land there and they flutter off over the city.

@@ -15,7 +15,7 @@ const unpack = (s, T) => { const t = atob(s), b = new Uint8Array(t.length); for 
 function loadMen(ready) {
   const L = new THREE.TextureLoader(), names = [...new Set(Object.values(WARDROBE).flat())]; let left = names.length;
   const tex = (f, color) => { const t = L.load(asset(LITE ? f.replace('men/', 'men/s/') : f)); t.flipY = false; t.anisotropy = 4; if (color) t.colorSpace = THREE.SRGBColorSpace; let has = LITE ? 0 : 1; TEX.on(l => { const w = l < 1 ? 0 : l > 2 || l > 1 && color ? 2 : 1; if (w === has) return; has = w; return swapImage(t, f.replace('men/', ['men/s/', 'men/', 'men/h/'][w])); }, has); return t; };
-  for (const id of names) fetch(asset(`men/${id}.json`)).then(r => r.json()).then(d => {
+  for (const id of names) grab(`men/${id}.json`).then(d => {
     CREW.men[id] = { p: unpack(d.p, Int16Array), n: unpack(d.n, Int8Array), u: unpack(d.u, Uint16Array), b: unpack(d.b, Uint8Array), w: unpack(d.w, Uint8Array), c: unpack(d.c, Uint8Array), i: unpack(d.i, Uint16Array), top: d.top, leg: d.leg, map: tex(`men/${id}_c.webp`, true), relief: tex(`men/${id}_n.webp`) };
   }).catch(() => {}).finally(() => { if (!--left) ready(); });
 }

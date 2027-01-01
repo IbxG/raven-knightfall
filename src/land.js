@@ -39,6 +39,18 @@ const LITE = (() => {
   if (failed >= (START.power > 1 ? 2 : 1)) { START.crashed = true; START.set(START.light, '2'); if (START.get(START.lite) === 'off') START.set(START.lite, null); }
   if (START.get(START.light)) return true; const own = START.get(START.lite); if (own) return own === 'on'; if (level === 'high' || level === 'ultra') return false; return START.phone || START.power < 1;
 })();
+// Fetch a game file, and do not give up at the first hiccup: phones drop downloads when they are busy or change network. The second
+// try and those after it go past the browser's own store, in case a half-finished copy is kept there
+const grab = async (path, kind = 'json', tries = 5) => {
+  for (let n = 1; ; n++) {
+    const stop = typeof AbortController === 'function' ? new AbortController() : null, late = setTimeout(() => stop && stop.abort(), 30000);
+    try { const r = await fetch(asset(path), { cache: n > 1 ? 'reload' : 'default', signal: stop ? stop.signal : undefined }); if (!r.ok) throw new Error('answer ' + r.status); return await r[kind](); }
+    catch (e) { console.warn('Could not fetch ' + path + ', try ' + n + ': ' + (e && e.message)); if (n >= tries) throw new Error(path + ': ' + (e && e.message)); }
+    finally { clearTimeout(late); }
+    await new Promise(r => setTimeout(r, 400 * n * n));
+  }
+};
+const HERO_FILE = grab('raven.json'); HERO_FILE.catch(() => {});      // the hero is asked for before anything else
 // Long work hands the browser back every 40 ms, so the page never looks dead while the town is built
 const breath = (() => { let t = performance.now(); return () => performance.now() - t < 40 ? undefined : new Promise(r => setTimeout(() => { t = performance.now(); r(); }, 0)); })(), progress = (text, k) => BOOT.progress(text, k);      // the loading bar, see index.html
 const DETAIL = { k: 1, room: LITE ? 1.2 : 2.6 };      // k widens every ring of detail (buildings, street things, roofs, cars, shadows); room is how much larger the lists may grow
